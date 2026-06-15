@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Yönetici hesapları (soru/cevap yönetimi)
+model Admin {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdQuestions Question[] @relation("QuestionCreatedBy")
+  updatedQuestions Question[] @relation("QuestionUpdatedBy")
+  createdAnswers   Answer[]   @relation("AnswerCreatedBy")
+  updatedAnswers   Answer[]   @relation("AnswerUpdatedBy")
+
+  @@map("admins")
+}
+
+// Yarışma soruları
+model Question {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text        String   @db.Text
+  level       Int
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy Admin    @relation("QuestionCreatedBy", fields: [createdById], references: [id])
+  updatedBy Admin    @relation("QuestionUpdatedBy", fields: [updatedById], references: [id])
+  answers   Answer[]
+
+  @@map("questions")
+}
+
+// Sorulara ait cevap şıkları
+model Answer {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text        String   @db.VarChar(255)
+  isCorrect   Boolean  @default(false) @map("is_correct")
+  isActive    Boolean  @default(true) @map("is_active")
+  questionId  String   @map("question_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  question  Question @relation(fields: [questionId], references: [id])
+  createdBy Admin    @relation("AnswerCreatedBy", fields: [createdById], references: [id])
+  updatedBy Admin    @relation("AnswerUpdatedBy", fields: [updatedById], references: [id])
+
+  @@map("answers")
+}
+
+// Oyuncu (isim girerek oynayan kullanıcı)
+model Gamer {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(255)
+  playedAt  DateTime @map("played_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  leaderboardEntries LeaderboardEntry[]
+
+  @@map("gamers")
+}
+
+// Skor tablosu kayıtları
+model LeaderboardEntry {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  score     Int
+  playedAt  DateTime @map("played_at") @db.Timestamptz
+  gamerId   String   @map("gamer_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  gamer Gamer @relation(fields: [gamerId], references: [id])
+
+  @@map("leaderboard_entries")
+}
